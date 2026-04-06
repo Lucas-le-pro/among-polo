@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Among Polo</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: #07070f;
+  color: #fff;
+  font-family: 'Segoe UI', sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+/* === Screens === */
+.screen { display:none; flex-direction:column; align-items:center; gap:18px; padding:40px; }
+.screen.active { display:flex; }
+
+h1 {
+  font-size: 3.2em;
+  background: linear-gradient(135deg, #a78bfa, #f472b6, #fb923c);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 2px;
+}
+.sub { color: #666; font-size: 0.85em; text-align:center; }
+
+input {
+  background: #12122a;
+  border: 1px solid #2a2a50;
+  border-radius: 10px;
+  color: #fff;
+  padding: 12px 22px;
+  font-size: 1em;
+  width: 300px;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input:focus { border-color: #a78bfa; }
+input::placeholder { color: #444; }
+
+button {
+  padding: 12px 30px;
+  border-radius: 10px;
+  border: none;
+  font-size: 1em;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.1s, filter 0.2s;
+}
+button:hover:not(:disabled) { filter: brightness(1.15); }
+button:active:not(:disabled) { transform: scale(0.96); }
+button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.btn-join  { background: linear-gradient(135deg,#a78bfa,#7c3aed); color:#fff; width:300px; }
+.btn-start { background: linear-gradient(135deg,#34d399,#059669); color:#fff; width:300px; }
+.btn-marco {
+  background: linear-gradient(135deg,#fb923c,#dc2626);
+  color: #fff;
+  font-size: 1.3em;
+  padding: 14px 50px;
+  border-radius: 40px;
+  letter-spacing: 2px;
+  box-shadow: 0 0 30px rgba(251,146,60,0.5);
+  animation: marcoPulse 1s infinite alternate;
+}
+@keyframes marcoPulse {
+  from { box-shadow: 0 0 20px rgba(251,146,60,0.4); }
+  to   { box-shadow: 0 0 50px rgba(251,146,60,0.8); }
+}
+.btn-kill     { background: linear-gradient(135deg,#ef4444,#991b1b); color:#fff; padding:10px 24px; border-radius:8px; }
+.btn-report   { background: linear-gradient(135deg,#3b82f6,#1d4ed8); color:#fff; padding:10px 24px; border-radius:8px; }
+.btn-task     { background: linear-gradient(135deg,#4ade80,#16a34a); color:#000; padding:10px 24px; border-radius:8px; }
+.btn-meeting  { background: linear-gradient(135deg,#facc15,#ca8a04); color:#000; padding:10px 24px; border-radius:8px; }
+.btn-restart  { background: linear-gradient(135deg,#a78bfa,#7c3aed); color:#fff; width:280px; margin-top:10px; }
+
+/* === Lobby === */
+#player-list {
+  background: #0f0f22;
+  border: 1px solid #1e1e40;
+  border-radius: 12px;
+  padding: 14px 18px;
+  width: 300px;
+  min-height: 80px;
+}
+.player-item { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid #1a1a35; }
+.player-item:last-child { border-bottom:none; }
+.dot { width:13px; height:13px; border-radius:50%; flex-shrink:0; }
+.room-code {
+  background: #1a1a35;
+  padding: 6px 18px;
+  border-radius:8px;
+  font-size:1.1em;
+  letter-spacing:3px;
+  color:#a78bfa;
+  font-weight:bold;
+}
+
+/* === Game === */
+#game-wrap { position:relative; display:none; }
+#game-wrap.active { display:block; }
+
+#game-canvas {
+  display: block;
+  border: 2px solid #1a1a35;
+  border-radius: 6px;
+}
+
+#hud {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  pointer-events: none;
+}
+
+#role-badge {
+  position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  padding:5px 18px; border-radius:20px; font-weight:bold; font-size:0.85em;
+  letter-spacing:1px; pointer-events:none;
+}
+.badge-marco    { background:#fb923c; color:#000; }
+.badge-crewmate { background:#38bdf8; color:#000; }
+.badge-impostor { background:#ef4444; color:#fff; }
+
+#task-bar-wrap {
+  position:absolute; top:10px; left:10px; width:180px;
+}
+#task-bar-label { font-size:0.75em; color:#888; margin-bottom:3px; }
+#task-bar { height:7px; background:#1a1a35; border-radius:4px; overflow:hidden; }
+#task-bar-fill { height:100%; background:linear-gradient(90deg,#4ade80,#16a34a); width:0%; transition:width 0.6s; }
+
+#notifications {
+  position:absolute; top:44px; left:50%; transform:translateX(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  pointer-events:none; z-index:10;
+}
+.notif {
+  background: rgba(0,0,0,0.85);
+  padding: 7px 18px;
+  border-radius: 20px;
+  font-size: 0.88em;
+  animation: notifAnim 3s forwards;
+  white-space: nowrap;
+}
+@keyframes notifAnim {
+  0%   { opacity:0; transform:translateY(-8px); }
+  15%  { opacity:1; transform:translateY(0); }
+  75%  { opacity:1; }
+  100% { opacity:0; }
+}
+
+#action-bar {
+  position:absolute; bottom:12px; left:50%; transform:translateX(-50%);
+  display:flex; gap:10px; align-items:center;
+  pointer-events:all;
+}
+
+#cooldown-info {
+  position:absolute; bottom:60px; left:50%; transform:translateX(-50%);
+  font-size:0.78em; color:#555; pointer-events:none;
+}
+
+/* === Voting === */
+#vote-grid { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; max-width:560px; }
+.vote-card {
+  background:#0f0f22; border:2px solid #1e1e40; border-radius:12px;
+  padding:14px; width:110px; text-align:center; cursor:pointer;
+  transition:border-color 0.2s, transform 0.1s;
+}
+.vote-card:hover { border-color:#a78bfa; transform:scale(1.04); }
+.vote-card.my-vote { border-color:#ef4444; }
+.vote-card.skip-card { border-color:#555; }
+.vote-avatar { width:38px; height:38px; border-radius:50%; margin:0 auto 8px; }
+.vote-name { font-size:0.85em; }
+.vote-count { font-size:0.75em; color:#666; margin-top:4px; }
+#vote-timer { font-size:2.2em; font-weight:bold; color:#fb923c; }
+
+/* === End === */
+#end-screen { text-align:center; }
+.winner-msg { font-size:1.8em; font-weight:bold; margin-top:8px; }
+.role-reveal { margin-top:20px; display:flex; flex-direction:column; gap:8px; align-items:center; }
+.role-line { font-size:0.95em; }
+
+/* === Responsive === */
+@media (max-height: 620px) { canvas { transform-origin:top center; } }
+</style>
+</head>
+<body>
+
+<!-- JOIN -->
+<div id="join-screen" class="screen active">
+  <h1>Among Polo</h1>
+  <p class="sub">Marco Polo × Among Us</p>
+  <input id="inp-name" placeholder="Ton pseudo" maxlength="15">
+  <input id="inp-room" placeholder="Code salle (ex: POLO)" maxlength="8">
+  <button class="btn-join" id="btn-join">Rejoindre / Créer</button>
+  <p class="sub" id="join-error" style="color:#ef4444;min-height:18px"></p>
+  <p class="sub" style="margin-top:6px">ZQSD / flèches pour bouger<br>ESPACE = Marco !!! &nbsp;|&nbsp; E = tâche / signaler corps</p>
+</div>
+
+<!-- LOBBY -->
+<div id="lobby-screen" class="screen">
+  <h1>Salon</h1>
+  <div class="room-code" id="room-code-badge">POLO</div>
+  <div id="player-list"></div>
+  <p class="sub">Min. 2 joueurs — Max. 10 joueurs</p>
+  <button class="btn-start" id="btn-start">Lancer la partie ▶</button>
+  <p class="sub" id="lobby-error" style="color:#ef4444;min-height:18px"></p>
+</div>
+
+<!-- GAME -->
+<div id="game-wrap">
+  <canvas id="game-canvas"></canvas>
+  <div id="hud">
+    <div id="role-badge">...</div>
+    <div id="task-bar-wrap">
+      <div id="task-bar-label">Tâches</div>
+      <div id="task-bar"><div id="task-bar-fill"></div></div>
+    </div>
+    <div id="notifications"></div>
+    <div id="cooldown-info"></div>
+    <div id="action-bar"></div>
+  </div>
+</div>
+
+<!-- VOTING -->
+<div id="voting-screen" class="screen">
+  <h1>Réunion d'urgence !</h1>
+  <p class="sub" id="vote-caller-text"></p>
+  <div id="vote-timer">30</div>
+  <div id="vote-grid"></div>
+  <p class="sub">Cliquez pour voter • Révélation dans 30s</p>
+</div>
+
+<!-- END -->
+<div id="end-screen" class="screen">
+  <h1>Fin de partie</h1>
+  <div class="winner-msg" id="winner-msg"></div>
+  <div class="role-reveal" id="end-roles"></div>
+  <button class="btn-restart" id="btn-restart">Rejouer</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// =============================================
+//  AMONG POLO — Client
+// =============================================
+const socket = io();
+
+const GW = 800, GH = 580;
+
+// === Game State ===
+const S = {
+  me: null,           // my socket id
+  role: null,
+  vision: 110,
+  players: {},
+  walls: [],
+  tasks: [],
+  bodies: [],
+  impostors: [],
+  marcoId: null,
+  canMove: false,
+  keys: {},
+  lastMarco: 0,
+  lastKill: 0,
+  poloAnims: [],      // { id, x, y, t }
+  marcoRipple: null,  // { x, y, t }
+  nearTask: null,
+  nearBody: false,
+  nearEnemy: null,    // for impostors
+};
+
+// === Canvas Setup ===
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = GW;
+canvas.height = GH;
+
+function scaleCanvas() {
+  const sx = (window.innerWidth - 20) / GW;
+  const sy = (window.innerHeight - 20) / GH;
+  const sc = Math.min(sx, sy, 1.1);
+  canvas.style.width  = (GW * sc) + 'px';
+  canvas.style.height = (GH * sc) + 'px';
+}
+window.addEventListener('resize', scaleCanvas);
+scaleCanvas();
+
+// === Screen management ===
+const screens = ['join-screen','lobby-screen','voting-screen','end-screen'];
+function showScreen(id) {
+  screens.forEach(s => document.getElementById(s).classList.remove('active'));
+  const gw = document.getElementById('game-wrap');
+  gw.classList.remove('active');
+  if (id === 'game') {
+    gw.classList.add('active');
+  } else {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  }
+}
+
+// === Join ===
+document.getElementById('btn-join').addEventListener('click', doJoin);
+document.getElementById('inp-room').addEventListener('keydown', e => { if(e.key==='Enter') doJoin(); });
+document.getElementById('inp-name').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('inp-room').focus(); });
+
+function doJoin() {
+  const name   = document.getElementById('inp-name').value.trim() || 'Joueur';
+  const roomId = document.getElementById('inp-room').value.trim().toUpperCase() || 'POLO';
+  socket.emit('joinRoom', { name, roomId });
+}
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  socket.emit('startGame');
+});
+document.getElementById('btn-restart').addEventListener('click', () => location.reload());
+
+// === Keyboard ===
+document.addEventListener('keydown', e => {
+  S.keys[e.key.toLowerCase()] = true;
+  if (e.key === ' ' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); tryMarco(); }
+  if ((e.key === 'e' || e.key === 'E') && S.canMove) {
+    if (S.nearTask !== null)  socket.emit('doTask', { taskId: S.nearTask });
+    else if (S.nearBody)      socket.emit('reportBody', {});
+  }
+  if ((e.key === 'x' || e.key === 'X') && S.canMove && S.role === 'impostor' && S.nearEnemy) {
+    socket.emit('kill', { targetId: S.nearEnemy });
+  }
+  if ((e.key === 'r' || e.key === 'R') && S.canMove) {
+    socket.emit('emergencyMeeting');
+  }
+});
+document.addEventListener('keyup', e => { S.keys[e.key.toLowerCase()] = false; });
+
+function tryMarco() {
+  if (!S.canMove || S.role !== 'marco') return;
+  const now = Date.now();
+  if (now - S.lastMarco < 3500) return;
+  S.lastMarco = now;
+  socket.emit('marco');
+}
+
+// === Game Loop ===
+let raf = null;
+function startLoop() {
+  if (raf) cancelAnimationFrame(raf);
+  function loop() {
+    if (S.canMove) {
+      doMovement();
+      updateProximity();
+    }
+    render();
+    updateActionBar();
+    raf = requestAnimationFrame(loop);
+  }
+  raf = requestAnimationFrame(loop);
+}
+
+function doMovement() {
+  const k = S.keys;
+  let dx = 0, dy = 0;
+  if (k['arrowleft']  || k['q']) dx -= 1;
+  if (k['arrowright'] || k['d']) dx += 1;
+  if (k['arrowup']    || k['z']) dy -= 1;
+  if (k['arrowdown']  || k['s']) dy += 1;
+  if (dx && dy) { dx *= 0.707; dy *= 0.707; }
+  if (dx || dy) socket.emit('move', { dx, dy });
+}
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function updateProximity() {
+  const me = S.players[S.me];
+  if (!me) return;
+  S.nearTask  = null;
+  S.nearBody  = false;
+  S.nearEnemy = null;
+
+  if (S.role !== 'marco') {
+    for (const t of S.tasks) {
+      if (!t.done && dist(me, t) < 42) { S.nearTask = t.id; break; }
+    }
+  }
+  for (const b of S.bodies) {
+    if (dist(me, b) < 60) { S.nearBody = true; break; }
+  }
+  if (S.role === 'impostor') {
+    for (const [id, p] of Object.entries(S.players)) {
+      if (id !== S.me && p.alive && !p.tagged && p.role !== 'impostor' && dist(me, p) < 48) {
+        S.nearEnemy = id; break;
+      }
+    }
+  }
+}
+
+// =============================================
+//  RENDER
+// =============================================
+const fogCanvas = document.createElement('canvas');
+fogCanvas.width = GW; fogCanvas.height = GH;
+const fogCtx = fogCanvas.getContext('2d');
+
+function render() {
+  ctx.clearRect(0, 0, GW, GH);
+
+  // Floor
+  ctx.fillStyle = '#08080f';
+  ctx.fillRect(0, 0, GW, GH);
+
+  // Floor tiles
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.strokeStyle = '#8888ff';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < GW; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,GH); ctx.stroke(); }
+  for (let y = 0; y < GH; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(GW,y); ctx.stroke(); }
+  ctx.restore();
+
+  // Tasks
+  for (const t of S.tasks) drawTask(t);
+
+  // Bodies
+  for (const b of S.bodies) drawBody(b);
+
+  // Walls
+  for (const w of S.walls) drawWall(w);
+
+  // Players
+  for (const [id, p] of Object.entries(S.players)) {
+    if (p.alive || id === S.me) drawPlayer(id, p);
+  }
+
+  // Polo text animations
+  const now = Date.now();
+  S.poloAnims = S.poloAnims.filter(a => now - a.t < 1800);
+  for (const a of S.poloAnims) drawPoloText(a);
+
+  // Marco ripple
+  if (S.marcoRipple && now - S.marcoRipple.t < 1200) drawMarcoRipple(S.marcoRipple);
+
+  // Vision overlay
+  applyFog();
+}
+
+function drawTask(t) {
+  ctx.save();
+  if (t.done) {
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#1a4a2a';
+  } else {
+    ctx.shadowBlur = 18; ctx.shadowColor = '#4ade80';
+    ctx.fillStyle = '#4ade80';
+  }
+  ctx.beginPath(); ctx.arc(t.x, t.y, 9, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = t.done ? '#2a5a3a' : '#fff';
+  ctx.font = '7px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(t.label, t.x, t.y - 14);
+  ctx.restore();
+}
+
+function drawBody(b) {
+  ctx.save();
+  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = '#7f1d1d';
+  ctx.beginPath(); ctx.ellipse(b.x, b.y, 16, 10, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fca5a5';
+  ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('☠ ' + b.name, b.x, b.y - 14);
+  ctx.restore();
+}
+
+function drawWall(w) {
+  ctx.save();
+  ctx.fillStyle   = '#0f0f28';
+  ctx.strokeStyle = '#2a2a5a';
+  ctx.lineWidth   = 1.5;
+  ctx.fillRect(w.x, w.y, w.w, w.h);
+  ctx.strokeRect(w.x, w.y, w.w, w.h);
+  ctx.restore();
+}
+
+function drawPlayer(id, p) {
+  const isMe   = id === S.me;
+  const isDead = !p.alive;
+  const isTagged = p.tagged;
+  const r = 14;
+
+  ctx.save();
+  if (isDead)   ctx.globalAlpha = 0.25;
+  if (isTagged) ctx.globalAlpha = 0.45;
+
+  // Glow
+  ctx.shadowBlur  = isMe ? 24 : 12;
+  ctx.shadowColor = p.color;
+
+  // Body
+  ctx.fillStyle = p.color;
+  ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2); ctx.fill();
+
+  // Helmet highlight
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.beginPath(); ctx.arc(p.x, p.y - 4, r * 0.68, Math.PI, 0); ctx.fill();
+
+  // Visor
+  ctx.globalAlpha = isDead ? 0.1 : isTagged ? 0.3 : 0.85;
+  ctx.fillStyle = '#7dd3fc';
+  ctx.beginPath(); ctx.ellipse(p.x + 3, p.y - 5, 8, 6, 0.3, 0, Math.PI*2); ctx.fill();
+
+  // Dead eyes ×
+  if (isDead || isTagged) {
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    [-5,0].forEach((ox,i) => {
+      ctx.beginPath();
+      ctx.moveTo(p.x + ox - 3, p.y - 8); ctx.lineTo(p.x + ox + 3, p.y - 2);
+      ctx.moveTo(p.x + ox + 3, p.y - 8); ctx.lineTo(p.x + ox - 3, p.y - 2);
+      ctx.stroke();
+    });
+  }
+
+  ctx.globalAlpha = isDead ? 0.2 : isTagged ? 0.4 : 1;
+
+  // Name
+  ctx.shadowBlur = 6; ctx.shadowColor = '#000';
+  ctx.fillStyle  = isMe ? '#fde68a' : '#e5e7eb';
+  ctx.font       = `bold ${isMe ? 11 : 10}px sans-serif`;
+  ctx.textAlign  = 'center';
+  ctx.fillText(p.name, p.x, p.y + 28);
+  ctx.shadowBlur = 0;
+
+  // Tagged badge
+  if (isTagged) {
+    ctx.fillStyle = '#fb923c'; ctx.font = '11px sans-serif';
+    ctx.fillText('🏷', p.x, p.y - 24);
+  }
+
+  // Impostor dot (only visible to fellow impostors)
+  if (S.role === 'impostor' && S.impostors.includes(id) && id !== S.me) {
+    ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px sans-serif';
+    ctx.fillText('✦', p.x + 14, p.y - 14);
+  }
+
+  // Polo bubble
+  if (p.poloActive) {
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fb923c';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.shadowBlur = 20; ctx.shadowColor = '#fb923c';
+    ctx.fillText('Polo !', p.x, p.y - 32);
+    ctx.shadowBlur = 0;
+  }
+
+  ctx.restore();
+}
+
+function drawPoloText(a) {
+  const elapsed = Date.now() - a.t;
+  const prog    = elapsed / 1800;
+  const alpha   = prog < 0.25 ? prog / 0.25 : 1 - (prog - 0.25) / 0.75;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, alpha);
+  ctx.fillStyle   = '#fb923c';
+  ctx.font        = `bold ${13 + prog * 10}px sans-serif`;
+  ctx.textAlign   = 'center';
+  ctx.shadowBlur  = 25; ctx.shadowColor = '#fb923c';
+  ctx.fillText('Polo !', a.x, a.y - 18 - prog * 25);
+  ctx.restore();
+}
+
+function drawMarcoRipple(r) {
+  const elapsed = Date.now() - r.t;
+  const prog    = elapsed / 1200;
+  const maxRad  = 200;
+  ctx.save();
+  ctx.globalAlpha = (1 - prog) * 0.5;
+  ctx.strokeStyle = '#fb923c';
+  ctx.lineWidth   = 3 * (1 - prog);
+  ctx.shadowBlur  = 20; ctx.shadowColor = '#fb923c';
+  ctx.beginPath();
+  ctx.arc(r.x, r.y, maxRad * prog, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function applyFog() {
+  const me = S.players[S.me];
+  if (!me) return;
+
+  fogCtx.clearRect(0, 0, GW, GH);
+
+  // Dark overlay
+  fogCtx.fillStyle = 'rgba(0,0,0,0.94)';
+  fogCtx.fillRect(0, 0, GW, GH);
+
+  fogCtx.globalCompositeOperation = 'destination-out';
+
+  // Player vision circle
+  const v = S.vision;
+  const grad = fogCtx.createRadialGradient(me.x, me.y, 0, me.x, me.y, v);
+  grad.addColorStop(0,   'rgba(0,0,0,1)');
+  grad.addColorStop(0.6, 'rgba(0,0,0,0.85)');
+  grad.addColorStop(1,   'rgba(0,0,0,0)');
+  fogCtx.fillStyle = grad;
+  fogCtx.beginPath(); fogCtx.arc(me.x, me.y, v, 0, Math.PI*2); fogCtx.fill();
+
+  // Polo-revealed spots
+  const now = Date.now();
+  for (const a of S.poloAnims) {
+    const elapsed = now - a.t;
+    const prog    = elapsed / 1800;
+    const alpha   = prog < 0.25 ? prog / 0.25 : 1 - (prog - 0.25) / 0.75;
+    const revealR = 65;
+    const rGrad = fogCtx.createRadialGradient(a.x, a.y, 0, a.x, a.y, revealR);
+    rGrad.addColorStop(0, `rgba(0,0,0,${Math.max(0, alpha * 0.75)})`);
+    rGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    fogCtx.fillStyle = rGrad;
+    fogCtx.beginPath(); fogCtx.arc(a.x, a.y, revealR, 0, Math.PI*2); fogCtx.fill();
+  }
+
+  fogCtx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(fogCanvas, 0, 0);
+}
+
+// =============================================
+//  ACTION BAR
+// =============================================
+function updateActionBar() {
+  const bar = document.getElementById('action-bar');
+  if (!S.canMove || !S.players[S.me]) { bar.innerHTML = ''; return; }
+
+  const now = Date.now();
+  let html = '';
+
+  if (S.role === 'marco') {
+    const cd = Math.max(0, 3.5 - (now - S.lastMarco) / 1000);
+    const dis = cd > 0 ? 'disabled' : '';
+    const lbl = cd > 0 ? `Marco... (${cd.toFixed(1)}s)` : 'Marco !!!';
+    html += `<button class="btn-marco" ${dis} onclick="tryMarco()">${lbl}</button>`;
+  }
+
+  if (S.nearTask !== null) {
+    html += `<button class="btn-task" onclick="socket.emit('doTask',{taskId:${S.nearTask}})">[E] Tâche</button>`;
+  }
+  if (S.nearBody) {
+    html += `<button class="btn-report" onclick="socket.emit('reportBody',{})">[E] Signaler corps</button>`;
+  }
+  if (S.role === 'impostor' && S.nearEnemy) {
+    const cd = Math.max(0, 15 - (now - S.lastKill) / 1000);
+    const dis = cd > 0 ? 'disabled' : '';
+    const lbl = cd > 0 ? `Tuer (${cd.toFixed(0)}s)` : '[X] Tuer';
+    html += `<button class="btn-kill" ${dis} onclick="doKill()">${lbl}</button>`;
+  }
+  if (S.role !== 'marco') {
+    const p = S.players[S.me];
+    if (p && p.meetings > 0) {
+      html += `<button class="btn-meeting" onclick="socket.emit('emergencyMeeting')">[R] Réunion</button>`;
+    }
+  }
+
+  bar.innerHTML = html;
+}
+
+function doKill() {
+  if (S.nearEnemy) {
+    S.lastKill = Date.now();
+    socket.emit('kill', { targetId: S.nearEnemy });
+  }
+}
+
+// =============================================
+//  NOTIFICATIONS
+// =============================================
+function notify(msg, color = '#e5e7eb') {
+  const box = document.getElementById('notifications');
+  const el  = document.createElement('div');
+  el.className   = 'notif';
+  el.style.color = color;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// =============================================
+//  SOCKET EVENTS
+// =============================================
+socket.on('joined', ({ playerId, roomId, walls, tasks, players }) => {
+  S.me = playerId;
+  S.walls   = walls;
+  S.tasks   = tasks;
+  S.players = players;
+  document.getElementById('room-code-badge').textContent = roomId;
+  showScreen('lobby-screen');
+  renderLobbyList();
+});
+
+socket.on('playerList', players => {
+  S.players = players;
+  renderLobbyList();
+});
+
+function renderLobbyList() {
+  const list = document.getElementById('player-list');
+  list.innerHTML = Object.values(S.players).map(p =>
+    `<div class="player-item"><div class="dot" style="background:${p.color}"></div><span>${p.name}</span></div>`
+  ).join('');
+}
+
+socket.on('gameStart', ({ role, vision, players, walls, tasks, marcoId, impostorIds }) => {
+  S.role     = role;
+  S.vision   = vision;
+  S.players  = players;
+  S.walls    = walls;
+  S.tasks    = tasks;
+  S.marcoId  = marcoId;
+  S.impostors = impostorIds;
+  S.canMove  = true;
+  S.bodies   = [];
+  S.poloAnims = [];
+
+  showScreen('game');
+
+  const badge = document.getElementById('role-badge');
+  if (role === 'marco') {
+    badge.textContent = '🔍 Marco — Tu es aveugle !';
+    badge.className   = 'badge-marco';
+    notify('Tu es Marco ! [ESPACE] pour crier Marco !!!', '#fb923c');
+    notify('Attrape les autres en te déplaçant vers eux', '#fb923c');
+  } else if (role === 'impostor') {
+    badge.textContent = '🔪 Imposteur';
+    badge.className   = 'badge-impostor';
+    notify('Imposteurs : ' + impostorIds.map(id => players[id]?.name).join(', '), '#ef4444');
+    notify('[X] pour tuer • [R] réunion d\'urgence', '#f87171');
+  } else {
+    badge.textContent = '👤 Crewmate';
+    badge.className   = 'badge-crewmate';
+    notify('Complète les tâches vertes ! Évite Marco.', '#38bdf8');
+    notify('[E] interagir • [R] réunion d\'urgence • ZQSD bouger', '#7dd3fc');
+  }
+
+  startLoop();
+});
+
+socket.on('playerMoved', ({ id, x, y }) => {
+  if (S.players[id]) { S.players[id].x = x; S.players[id].y = y; }
+});
+
+socket.on('marcoShout', ({ marcoX, marcoY, poloPlayers, duration }) => {
+  const now = Date.now();
+  S.marcoRipple = { x: marcoX, y: marcoY, t: now };
+
+  for (const pp of poloPlayers) {
+    S.poloAnims.push({ id: pp.id, x: pp.x, y: pp.y, t: now });
+    if (S.players[pp.id]) {
+      S.players[pp.id].poloActive = true;
+      setTimeout(() => { if (S.players[pp.id]) S.players[pp.id].poloActive = false; }, duration);
+    }
+  }
+
+  if (S.me !== S.marcoId) notify('Marco !!!  →  Polo !', '#fb923c');
+  else notify('Marco !!!', '#fb923c');
+});
+
+socket.on('playerTagged', ({ taggedId, taggedName, total }) => {
+  if (S.players[taggedId]) S.players[taggedId].tagged = true;
+  notify(`${taggedName} attrapé par Marco ! (${total} taggé${total>1?'s':''})`, '#fb923c');
+  if (taggedId === S.me) {
+    S.canMove = false;
+    notify('Tu as été attrapé ! Tu ne peux plus bouger.', '#ef4444');
+  }
+});
+
+socket.on('playerKilled', ({ killerId, targetId, bodyX, bodyY, bodyName }) => {
+  if (S.players[targetId]) S.players[targetId].alive = false;
+  S.bodies.push({ id: targetId, x: bodyX, y: bodyY, name: bodyName });
+  if (targetId === S.me) {
+    S.canMove = false;
+    notify('Tu as été tué par l\'imposteur !', '#ef4444');
+  } else {
+    notify('Quelqu\'un a été tué... Corps signalable avec [E]', '#888');
+  }
+});
+
+socket.on('taskDone', ({ taskId, playerId, progress }) => {
+  if (S.tasks[taskId]) S.tasks[taskId].done = true;
+  document.getElementById('task-bar-fill').style.width = (progress * 100) + '%';
+  if (playerId === S.me) notify('Tâche accomplie ! ✓', '#4ade80');
+});
+
+socket.on('votingStart', ({ callerId, players, duration }) => {
+  S.canMove = false;
+  const callerName = S.players[callerId]?.name || '?';
+  document.getElementById('vote-caller-text').textContent = callerName + ' a convoqué une réunion !';
+
+  const grid = document.getElementById('vote-grid');
+  grid.innerHTML = '';
+
+  // Vote cards for all alive players except self
+  for (const p of players) {
+    if (p.id === S.me) continue;
+    const card = document.createElement('div');
+    card.className = 'vote-card';
+    card.dataset.vid = p.id;
+    card.innerHTML = `
+      <div class="vote-avatar" style="background:${p.color}"></div>
+      <div class="vote-name">${p.name}</div>
+      <div class="vote-count" id="vc-${p.id}">0 vote</div>
+    `;
+    card.addEventListener('click', () => castVote(p.id, card));
+    grid.appendChild(card);
+  }
+  // Skip card
+  const skip = document.createElement('div');
+  skip.className = 'vote-card skip-card';
+  skip.innerHTML = '<div style="font-size:2em">⏭</div><div class="vote-name">Passer</div>';
+  skip.addEventListener('click', () => castVote('skip', skip));
+  grid.appendChild(skip);
+
+  // Timer
+  let t = duration;
+  document.getElementById('vote-timer').textContent = t;
+  const iv = setInterval(() => {
+    t--;
+    document.getElementById('vote-timer').textContent = Math.max(0, t);
+    if (t <= 0) clearInterval(iv);
+  }, 1000);
+
+  showScreen('voting-screen');
+});
+
+let voted = false;
+function castVote(targetId, card) {
+  if (voted) return;
+  voted = true;
+  card.classList.add('my-vote');
+  document.querySelectorAll('.vote-card').forEach(c => c.style.pointerEvents = 'none');
+  socket.emit('vote', { targetId });
+}
+
+socket.on('voteUpdate', ({ voterId, counts }) => {
+  for (const [id, c] of Object.entries(counts)) {
+    const el = document.getElementById('vc-' + id);
+    if (el) el.textContent = c + ' vote' + (c > 1 ? 's' : '');
+  }
+});
+
+socket.on('voteResult', ({ ejected, ejectedName, ejectedRole, tie }) => {
+  if (tie || !ejected) {
+    notify('Égalité — personne n\'est éjecté !', '#888');
+  } else {
+    if (S.players[ejected]) S.players[ejected].alive = false;
+    const rl = ejectedRole === 'impostor' ? 'Imposteur !' : ejectedRole === 'marco' ? 'Marco !' : 'Crewmate...';
+    notify(`${ejectedName} éjecté — c'était un ${rl}`, '#fb923c');
+  }
+});
+
+socket.on('votingEnd', () => {
+  voted = false;
+  const me = S.players[S.me];
+  if (me && me.alive && !me.tagged) S.canMove = true;
+  showScreen('game');
+});
+
+socket.on('gameEnd', ({ winner, players }) => {
+  S.canMove = false;
+  showScreen('end-screen');
+
+  const msgs = {
+    marco:     '🏷 Marco a attrapé tout le monde !',
+    crewmates: '✅ Les Crewmates ont terminé les tâches !',
+    impostors: '🔪 Les Imposteurs ont pris le contrôle !',
+  };
+  document.getElementById('winner-msg').textContent = msgs[winner] || 'Fin de partie';
+
+  const rolesEl = document.getElementById('end-roles');
+  rolesEl.innerHTML = '<p style="color:#666;font-size:0.8em;margin-bottom:8px">Rôles révélés :</p>';
+  for (const p of Object.values(players)) {
+    const rl = p.role === 'marco' ? '🔍 Marco' : p.role === 'impostor' ? '🔪 Imposteur' : '👤 Crewmate';
+    const div = document.createElement('div');
+    div.className = 'role-line';
+    div.style.color = p.color;
+    div.textContent = `${p.name} — ${rl}`;
+    rolesEl.appendChild(div);
+  }
+});
+
+socket.on('playerLeft', id => {
+  delete S.players[id];
+  notify('Un joueur a quitté la partie', '#555');
+});
+
+socket.on('joinError', msg => {
+  document.getElementById('join-error').textContent = msg;
+  document.getElementById('lobby-error').textContent = msg;
+});
+</script>
+</body>
+</html>
